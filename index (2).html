@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор оценок с весом</title>
+<meta name="claude:search" content="Школьный калькулятор средневзвешенной оценки для электронного дневника. Оценки от 2 до 5, у диктантов, сочинений и изложений вес 2, у ответа на уроке вес 1, за работу можно ввести две оценки через дробь, например 3/4. Показывает средний балл, итоговую оценку и какую оценку нужно получить, чтобы выйти на нужный итог.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Палитра: прохладная бумага, чернильный синий акцент. Раскладка: список работ слева, итог справа (липкий). */
+:root{
+  --bg:#eef2f6; --card:#ffffff; --ink:#14212e; --muted:#5d6b79; --line:#d6dee6;
+  --accent:#1f5fd6; --accent-ink:#ffffff; --soft:#e4ecfa;
+  --g2:#d23b3b; --g3:#d98a12; --g4:#2f9a58; --g5:#1f5fd6; --on-g:#ffffff;
+  --font:'Onest',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1720; --card:#17222e; --ink:#e8eef4; --muted:#93a3b3; --line:#2a3846;
+  --accent:#6ea0ff; --accent-ink:#0b1422; --soft:#1d2d47;
+  --g2:#ff7a7a; --g3:#f0b24a; --g4:#59c685; --g5:#6ea0ff; --on-g:#0b1422; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1720; --card:#17222e; --ink:#e8eef4; --muted:#93a3b3; --line:#2a3846;
+  --accent:#6ea0ff; --accent-ink:#0b1422; --soft:#1d2d47;
+  --g2:#ff7a7a; --g3:#f0b24a; --g4:#59c685; --g5:#6ea0ff; --on-g:#0b1422; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45;font-variant-numeric:tabular-nums}
+h1,h2,h3{text-wrap:balance;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1080px;margin:0 auto;padding:28px 16px 56px}
+header.top{margin-bottom:22px}
+header.top h1{font-size:clamp(20px,3.2vw,28px);font-weight:600;letter-spacing:-.01em}
+header.top p{margin:8px 0 0;color:var(--muted);max-width:66ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stack{display:flex;flex-direction:column;gap:20px}
+.card h2{font-size:18px;font-weight:600;margin-bottom:4px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 14px}
+header.top{position:relative}
+.hello{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.28em;border:0;background:none;padding:0;margin:0 0 8px;cursor:pointer;font-size:clamp(36px,8vw,64px);font-weight:700;letter-spacing:-.03em;line-height:1.05;color:var(--ink);text-align:left}
+.hello .word{display:inline-flex}
+.hello .ch{display:inline-block}
+.hello .cls{background:var(--accent);color:var(--accent-ink);border-radius:.3em;padding:.04em .2em .08em;transform-origin:50% 80%;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.hello:hover .cls{transform:rotate(-4deg) scale(1.07)}
+.hello:active .cls{transform:scale(.94)}
+.hello.play .ch{animation:rise .7s cubic-bezier(.2,1.5,.4,1) backwards;animation-delay:calc(var(--i)*65ms)}
+.hello.play .cls{animation:clsPop .9s cubic-bezier(.3,1.5,.5,1) .42s backwards,idle 6s ease-in-out 2s infinite}
+@keyframes rise{from{opacity:0;transform:translateY(.55em) rotate(-10deg) scale(.5)}to{opacity:1;transform:none}}
+@keyframes clsPop{from{transform:scale(.2) rotate(-18deg);opacity:0}60%{transform:scale(1.12) rotate(3deg)}to{transform:none;opacity:1}}
+@keyframes idle{0%,84%,100%{transform:none}89%{transform:rotate(-5deg) scale(1.05)}94%{transform:rotate(4deg) scale(1.03)}}
+.floaters{position:absolute;right:0;top:-4px;display:flex;gap:10px;pointer-events:none}
+.floaters span{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;color:var(--on-g);background:var(--c);opacity:.92;animation:float 4.5s ease-in-out infinite;animation-delay:calc(var(--d)*-1s)}
+@keyframes float{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-12px) rotate(6deg)}}
+@media (max-width:700px){.floaters{display:none}}
+.card{transition:border-color .2s,box-shadow .25s}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));box-shadow:0 8px 24px rgba(20,33,46,.08)}
+input,select{transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus{border-color:var(--accent)}
+.btn{transition:transform .15s,filter .15s,background .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(31,95,214,.22)}
+.btn:active{transform:scale(.96)}
+.seg button{transition:background .18s,color .18s,transform .12s}
+.seg button:active{transform:scale(.86)}
+.x{transition:transform .25s,background .2s,color .2s}
+.x:hover{transform:rotate(90deg)}
+.row{transition:border-color .3s,box-shadow .2s,transform .2s}
+.row:hover{transform:translateX(3px);box-shadow:0 4px 14px rgba(20,33,46,.07)}
+.row.enter{animation:rowIn .45s cubic-bezier(.2,1.2,.4,1) backwards}
+.row.leave{animation:rowOut .22s ease forwards}
+@keyframes rowIn{from{opacity:0;transform:translateY(-12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes rowOut{to{opacity:0;transform:translateX(34px) scale(.94)}}
+.seg button.pop{animation:pop .38s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
+.big.pop{animation:bigPop .55s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bigPop{0%{transform:scale(.7) rotate(-8deg)}60%{transform:scale(1.14) rotate(3deg)}100%{transform:none}}
+.plan-out.flash{animation:flash .7s ease}
+@keyframes flash{from{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 45%,transparent)}to{box-shadow:0 0 0 0 transparent}}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.share i{transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.dist span{transition:height .5s cubic-bezier(.2,.8,.2,1),opacity .3s}
+</style>
+<div class="wrap">
+  <header class="top">
+    <button class="hello" id="hello" type="button" title="Нажми, чтобы повторить" aria-label="Привет, 6Б! Нажми, чтобы повторить анимацию">
+      <span class="word" data-split aria-hidden="true">Привет,</span><span class="word cls" data-split aria-hidden="true">6Б!</span>
+    </button>
+    <div class="floaters" aria-hidden="true">
+      <span style="--c:var(--g5);--d:0">5</span><span style="--c:var(--g4);--d:1.2">4</span><span style="--c:var(--g3);--d:2.4">3</span><span style="--c:var(--g2);--d:3.4">2</span>
+    </div>
+    <h1>Калькулятор оценок с весом</h1>
+    <p>Диктанты, сочинения и изложения весят 2, ответ на уроке и остальное весят 1. Если за работу стоят две оценки через дробь, например 3/4, считаются обе, каждая с весом работы.</p>
+  </header>
+
+  <div class="grid">
+    <div class="stack">
+
+      <section class="card" aria-labelledby="h-quick">
+        <h2 id="h-quick">Быстрый ввод</h2>
+        <p class="hint">Выбери тип работы и впиши оценки через пробел. Дробь значит две оценки за одну работу: <b>3/4 5 4/4</b> добавит три работы.</p>
+        <style>
+          .quick{display:flex;gap:8px;flex-wrap:wrap}
+          .quick input[type=text]{flex:1 1 200px;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+          .quick select{padding:11px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+          .btn{border:0;border-radius:10px;padding:11px 16px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer}
+          .btn:hover{filter:brightness(1.08)}
+          .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+          .btn.ghost:hover{background:var(--soft)}
+          .err{color:var(--g2);font-size:14px;min-height:20px;margin:8px 0 0}
+        </style>
+        <div class="quick">
+          <select id="quick-type" aria-label="Тип работы для быстрого ввода"></select>
+          <input type="text" id="quick-in" placeholder="например: 3/4 5 4/4" autocomplete="off" aria-label="Оценки через пробел, дробь для двух оценок">
+          <button class="btn" id="quick-add" type="button">Добавить</button>
+        </div>
+        <p class="err" id="quick-err" role="status"></p>
+      </section>
+
+      <section class="card" aria-labelledby="h-list">
+        <style>
+          .list-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+          .rows{display:flex;flex-direction:column;gap:10px}
+          .row{display:grid;grid-template-columns:minmax(130px,1.2fr) auto auto auto;gap:10px;align-items:end;padding:10px 10px 10px 12px;border:1px solid var(--line);border-radius:12px;border-left:5px solid var(--gc,var(--line))}
+          .row select{padding:9px 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);min-width:0;width:100%}
+          .fld{display:flex;flex-direction:column;gap:3px;min-width:0}
+          .fld>span{font-size:11px;color:var(--muted);text-transform:none}
+          .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+          .seg button{border:0;background:var(--bg);min-width:36px;height:38px;cursor:pointer;font-weight:600;border-right:1px solid var(--line);padding:0 8px}
+          .seg button:last-child{border-right:0}
+          .seg button:hover{background:var(--soft)}
+          .seg button[aria-pressed=true]{background:var(--c,var(--accent));color:var(--on-g)}
+          .seg button.none[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+          .wb{align-self:center;font-size:13px;color:var(--muted);background:var(--bg);border-radius:999px;padding:3px 10px;white-space:nowrap}
+          .x{border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;width:34px;height:34px;border-radius:8px;cursor:pointer;align-self:center}
+          .x:hover{background:var(--soft);color:var(--g2)}
+          .share{grid-column:1 / -1;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+          .share i{display:block;height:4px;border-radius:2px;background:var(--gc);opacity:.7}
+          .empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
+          .list-foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+          .tag{font-size:12px;color:var(--muted)}
+          @media (max-width:600px){.row{grid-template-columns:1fr 1fr}.row .fld.t{grid-column:1 / -1}.row .wb{justify-self:start}}
+        </style>
+        <div class="list-head">
+          <h2 id="h-list">Мои оценки</h2>
+          <span class="tag" id="sample-tag"></span>
+        </div>
+        <div class="rows" id="rows"></div>
+        <div class="list-foot">
+          <button class="btn ghost" id="add-row" type="button">+ Добавить работу</button>
+          <button class="btn ghost" id="clear-all" type="button">Очистить всё</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-w">
+        <style>
+          .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+          .wcell{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+          .wcell input{width:60px;padding:7px 6px;border:1px solid var(--line);border-radius:9px;background:var(--bg);text-align:center}
+        </style>
+        <h2 id="h-w">Веса по типам работ</h2>
+        <p class="hint">У вас два веса: 2 для диктантов, сочинений и изложений, 1 для остального. Если в дневнике другие, поменяй здесь.</p>
+        <div class="wgrid" id="wgrid"></div>
+        <div class="list-foot"><button class="btn ghost" id="reset-w" type="button">Вернуть стандартные веса</button></div>
+      </section>
+    </div>
+
+    <aside class="stack" style="position:sticky;top:16px" aria-label="Итог">
+      <section class="card" aria-labelledby="h-res">
+        <style>
+          .res-main{display:flex;align-items:center;gap:16px;margin:10px 0 12px}
+          .big{width:84px;height:84px;border-radius:20px;display:grid;place-items:center;font-size:48px;font-weight:700;color:var(--on-g);background:var(--gc,var(--muted));flex:none}
+          .avg{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}
+          .avg small{display:block;font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0;margin-top:6px}
+          .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+          .fact{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--muted)}
+          .fact b{display:block;color:var(--ink);font-size:17px}
+          .thr{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;color:var(--muted)}
+          .thr select{padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+          .dist{display:flex;gap:6px;margin-top:14px;align-items:flex-end;height:64px}
+          .dist div{flex:1;text-align:center;font-size:12px;color:var(--muted);display:flex;flex-direction:column;justify-content:flex-end}
+          .dist span{display:block;height:6px;border-radius:3px;background:var(--gc);margin-bottom:4px}
+          .dist b{color:var(--ink)}
+        </style>
+        <h2 id="h-res">Итог</h2>
+        <div class="res-main">
+          <div class="big" id="r-grade" aria-label="Итоговая оценка">–</div>
+          <div class="avg"><span id="r-avg">–</span><small>средневзвешенный балл</small></div>
+        </div>
+        <div class="facts">
+          <div class="fact">Оценок<b id="r-n">0</b></div>
+          <div class="fact">Сумма весов<b id="r-w">0</b></div>
+          <div class="fact">Обычное среднее<b id="r-plain">–</b></div>
+          <div class="fact">Разница<b id="r-diff">–</b></div>
+        </div>
+        <div class="thr">
+          <label for="thr">Округляем вверх от</label>
+          <select id="thr"><option value="0.5">x,5</option><option value="0.6">x,6</option><option value="0.7">x,7</option></select>
+        </div>
+        <div class="dist" id="dist"></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-plan">
+        <style>
+          .plan-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+          .plan-row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1 1 130px}
+          .plan-row select{padding:9px 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+          .chk{flex-direction:row!important;align-items:center;gap:8px!important;flex-basis:100%!important;color:var(--ink)!important;font-size:14px!important}
+          .chk input{width:18px;height:18px}
+          .plan-out{background:var(--soft);border-radius:10px;padding:12px;font-size:15px;min-height:48px}
+          .plan-out b{font-weight:700}
+        </style>
+        <h2 id="h-plan">Что нужно получить</h2>
+        <p class="hint">Выбери желаемый итог и следующую работу.</p>
+        <div class="plan-row">
+          <label for="target">Хочу итог
+            <select id="target"><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+          </label>
+          <label for="newType">Следующая работа
+            <select id="newType"></select>
+          </label>
+          <label class="chk" for="newDouble"><input type="checkbox" id="newDouble"> Будет две оценки (как 3/4)</label>
+        </div>
+        <div class="plan-out" id="plan-out" role="status"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var TYPES=['Диктант','Сочинение','Изложение','Контрольная','Ответ на уроке','Домашняя работа','Другое'];
+  var DEF_W={'Диктант':2,'Сочинение':2,'Изложение':2,'Контрольная':1,'Ответ на уроке':1,'Домашняя работа':1,'Другое':1};
+  var GC={2:'var(--g2)',3:'var(--g3)',4:'var(--g4)',5:'var(--g5)'};
+  var LS='ocenki-v3';
+  var state, uid=1;
+
+  function $(id){return document.getElementById(id)}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function fmt(x,d){return x==null?'–':x.toFixed(d==null?2:d).replace('.',',')}
+  function newRow(type,g1,g2){fresh[uid]=1;return {id:uid++,type:type,g1:g1,g2:g2||0}}
+  function marks(r){return r.g2?[r.g1,r.g2]:[r.g1]}
+  function wOf(r){return state.weights[r.type]||1}
+
+  /* ---- анимации ---- */
+  var fresh={},popSpec=null,prevGrade=null,curAvg=null,tweenTok=0,live=false,planPrev='';
+  function rm(){return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}
+  function restart(el,cls){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)}
+  function setAvg(v){
+    var el=$('r-avg'),tok=++tweenTok;
+    if(v==null||curAvg==null||rm()||!live||v===curAvg){el.textContent=fmt(v);curAvg=v;return}
+    var from=curAvg,t0=performance.now();
+    function step(t){
+      if(tok!==tweenTok)return;
+      var p=Math.min(1,(t-t0)/450),e=1-Math.pow(1-p,3);
+      curAvg=from+(v-from)*e;el.textContent=fmt(curAvg);
+      if(p<1)requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  function confetti(src){
+    if(rm()||!src.animate)return;
+    var r=src.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    var cols=['#d23b3b','#d98a12','#2f9a58','#1f5fd6','#e6b800','#8a3fd1'];
+    for(var i=0;i<30;i++){
+      var p=document.createElement('i'),a=Math.random()*Math.PI*2,d=70+Math.random()*110,sz=6+Math.random()*6;
+      p.style.cssText='position:fixed;left:'+cx+'px;top:'+cy+'px;width:'+sz+'px;height:'+(sz*0.6)+'px;background:'+cols[i%cols.length]+';border-radius:2px;pointer-events:none;z-index:60';
+      document.body.appendChild(p);
+      var an=p.animate([
+        {transform:'translate(0,0) rotate(0deg)',opacity:1},
+        {transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d-40)+'px) rotate('+(Math.random()*540-270)+'deg)',opacity:1,offset:.6},
+        {transform:'translate('+Math.cos(a)*d*1.1+'px,'+(Math.sin(a)*d+90)+'px) rotate('+(Math.random()*720-360)+'deg)',opacity:0}
+      ],{duration:900+Math.random()*500,easing:'cubic-bezier(.2,.7,.3,1)'});
+      an.onfinish=(function(n){return function(){n.remove()}})(p);
+    }
+  }
+  function buildHello(){
+    var h=$('hello'),i=0;
+    h.querySelectorAll('[data-split]').forEach(function(w){
+      var t=w.textContent;w.textContent='';
+      t.split('').forEach(function(c){var sp=document.createElement('span');sp.className='ch';sp.style.setProperty('--i',i++);sp.textContent=c;w.appendChild(sp)});
+    });
+    restart(h,'play');
+    h.addEventListener('click',function(){restart(h,'play')});
+  }
+
+  function defaults(){
+    return {sample:true,thr:0.5,target:5,newType:'Диктант',newDouble:true,weights:Object.assign({},DEF_W),rows:[
+      newRow('Диктант',3,4),newRow('Сочинение',4,5),newRow('Ответ на уроке',5),
+      newRow('Ответ на уроке',4),newRow('Домашняя работа',5)]};
+  }
+  function valid(s){return s&&Array.isArray(s.rows)&&s.rows.every(function(r){return r.g1>=2&&TYPES.indexOf(r.type)>=0})}
+  function load(d){
+    var s=null;
+    if(valid(d))s=d;
+    else{try{var raw=localStorage.getItem(LS);if(raw){var p=JSON.parse(raw);if(valid(p))s=p}}catch(e){}}
+    if(!s)s=defaults();
+    s.weights=Object.assign({},DEF_W,s.weights||{});
+    s.thr=s.thr||0.5;s.target=s.target||5;
+    if(TYPES.indexOf(s.newType)<0)s.newType='Диктант';
+    s.newDouble=!!s.newDouble;
+    s.rows.forEach(function(r){if(r.id>=uid)uid=r.id+1});
+    return s;
+  }
+  function save(){
+    try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}
+    try{window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(function(){return JSON.parse(JSON.stringify(state))})}catch(e){}
+  }
+
+  /* ---- расчёт: каждая оценка из дроби считается отдельно с весом работы ---- */
+  function calc(rows){
+    var S=0,W=0,P=0,n=0;
+    rows.forEach(function(r){
+      var w=wOf(r);
+      marks(r).forEach(function(g){S+=g*w;W+=w;P+=g;n++});
+    });
+    return {S:S,W:W,n:n,avg:W>0?S/W:null,plain:n?P/n:null};
+  }
+  function roundGrade(avg,thr){
+    if(avg==null)return null;
+    var f=Math.floor(avg+1e-9),frac=avg-f;
+    return Math.max(2,Math.min(5,f+(frac>=thr-1e-9?1:0)));
+  }
+  function plural(n,f){var a=n%10,b=n%100;if(a===1&&b!==11)return f[0];if(a>=2&&a<=4&&(b<10||b>=20))return f[1];return f[2]}
+  function plan(c){
+    var T=state.target,A=T-1+state.thr;
+    var nw=(state.weights[state.newType]||1)*(state.newDouble?2:1);
+    var what=state.newType.toLowerCase()+(state.newDouble?' с двумя оценками':'');
+    if(c.W===0)return 'Добавь хотя бы одну оценку, и я посчитаю.';
+    if(c.avg>=A-1e-9)return 'Для итога <b>'+T+'</b> уже хватает: нужен средний балл от <b>'+fmt(A)+'</b>, у тебя <b>'+fmt(c.avg)+'</b>. Главное не просесть.';
+    var g=(A*(c.W+nw)-c.S)/nw;
+    var need=Math.max(2,Math.ceil(g-1e-9));
+    if(need<=5)return 'Нужен средний балл <b>'+fmt(A)+'</b>. За следующую работу ('+what+') хватит оценки <b>'+need+'</b> и выше'+(state.newDouble?' за каждую часть':'')+'.';
+    var n=Math.ceil((A*c.W-c.S)/(nw*(5-A))-1e-9);
+    return 'Нужен средний балл <b>'+fmt(A)+'</b>. Одной работой не догнать. Понадобится <b>'+n+' '+plural(n,['работа','работы','работ'])+'</b> на пятёрки ('+what+').';
+  }
+
+  /* ---- отрисовка ---- */
+  function typeOptions(sel){return TYPES.map(function(t){return '<option'+(t===sel?' selected':'')+'>'+esc(t)+'</option>'}).join('')}
+  function seg(act,cur,withNone){
+    var b=(withNone?'<button type="button" class="none" data-act="'+act+'" data-g="0" aria-pressed="'+(!cur)+'">нет</button>':'');
+    [2,3,4,5].forEach(function(g){b+='<button type="button" data-act="'+act+'" data-g="'+g+'" style="--c:'+GC[g]+'" aria-pressed="'+(cur===g)+'" aria-label="Оценка '+g+'">'+g+'</button>'});
+    return '<div class="seg" role="group">'+b+'</div>';
+  }
+  function rowColor(r){var m=marks(r);return GC[Math.max(2,Math.min(5,Math.round(m.reduce(function(a,b){return a+b},0)/m.length)))]}
+
+  function renderRows(){
+    var box=$('rows');
+    if(!state.rows.length){box.innerHTML='<div class="empty">Пока пусто. Добавь оценки выше или нажми «Добавить работу».</div>';updateResult();return}
+    var k=0;
+    box.innerHTML=state.rows.map(function(r){
+      var fr=fresh[r.id];
+      return '<div class="row'+(fr?' enter':'')+'" data-id="'+r.id+'" style="--gc:'+rowColor(r)+(fr?';animation-delay:'+(k++*70)+'ms':'')+'">'
+        +'<label class="fld t"><span>Работа</span><select data-act="type" aria-label="Тип работы">'+typeOptions(r.type)+'</select></label>'
+        +'<div class="fld"><span>Оценка</span>'+seg('g1',r.g1,false)+'</div>'
+        +'<div class="fld"><span>Вторая оценка (дробь)</span>'+seg('g2',r.g2,true)+'</div>'
+        +'<div class="wb" data-w>вес '+wOf(r)+'</div>'
+        +'<button class="x" type="button" data-act="del" aria-label="Удалить работу">×</button>'
+        +'<div class="share"><i></i><span></span></div>'
+        +'</div>';
+    }).join('');
+    fresh={};
+    if(popSpec){
+      var pb=box.querySelector('.row[data-id="'+popSpec.id+'"] [data-act="'+popSpec.act+'"][data-g="'+popSpec.g+'"]');
+      if(pb)restart(pb,'pop');
+      popSpec=null;
+    }
+    updateResult();
+  }
+
+  function renderWeights(){
+    $('wgrid').innerHTML=TYPES.map(function(t){
+      return '<label class="wcell"><span>'+esc(t)+'</span><input type="number" min="1" max="10" step="1" value="'+state.weights[t]+'" data-wt="'+esc(t)+'" inputmode="numeric"></label>';
+    }).join('');
+  }
+
+  function updateResult(){
+    var c=calc(state.rows),g=roundGrade(c.avg,state.thr);
+    var big=$('r-grade');
+    big.textContent=g==null?'–':g;
+    big.style.setProperty('--gc',g?GC[g]:'var(--muted)');
+    if(live&&g!=null&&g!==prevGrade){restart(big,'pop');if(g===5)confetti(big)}
+    prevGrade=g;
+    setAvg(c.avg);
+    $('r-n').textContent=c.n;
+    $('r-w').textContent=c.W;
+    $('r-plain').textContent=fmt(c.plain);
+    $('r-diff').textContent=c.avg==null?'–':((c.avg-c.plain>=0?'+':'−')+fmt(Math.abs(c.avg-c.plain)));
+    var cnt={2:0,3:0,4:0,5:0};
+    state.rows.forEach(function(r){marks(r).forEach(function(m){cnt[m]++})});
+    var mx=Math.max(1,cnt[2],cnt[3],cnt[4],cnt[5]);
+    [5,4,3,2].forEach(function(k){
+      var d=document.querySelector('#dist [data-k="'+k+'"]');if(!d)return;
+      var sp=d.querySelector('span');
+      sp.style.height=(6+cnt[k]/mx*34)+'px';sp.style.opacity=cnt[k]?0.9:0.3;
+      d.querySelector('b').textContent=cnt[k];
+    });
+    var po=$('plan-out'),pt=plan(c);if(pt!==planPrev){po.innerHTML=pt;if(live&&planPrev)restart(po,'flash');planPrev=pt}
+    $('sample-tag').textContent=state.sample?'Примерные оценки, замени на свои':'';
+    var tw=c.W||1;
+    document.querySelectorAll('#rows .row').forEach(function(el){
+      var r=state.rows.find(function(x){return x.id===+el.dataset.id});if(!r)return;
+      var rw=wOf(r)*marks(r).length,p=Math.round(rw/tw*100);
+      el.style.setProperty('--gc',rowColor(r));
+      el.querySelector('[data-w]').textContent='вес '+wOf(r);
+      el.querySelector('.share i').style.width=Math.max(3,p)+'%';
+      el.querySelector('.share span').textContent=p+'% от общего веса';
+    });
+  }
+
+  /* ---- события ---- */
+  function rowOf(el){var row=el.closest('.row');return row&&state.rows.find(function(x){return x.id===+row.dataset.id})}
+  $('rows').addEventListener('click',function(e){
+    var b=e.target.closest('[data-act]');if(!b)return;
+    var r=rowOf(b);if(!r)return;
+    var a=b.dataset.act;
+    state.sample=false;
+    if(a==='g1'||a==='g2'){
+      if(a==='g1')r.g1=+b.dataset.g;else r.g2=+b.dataset.g;
+      popSpec={id:r.id,act:a,g:b.dataset.g};
+      save();renderRows();
+    }else if(a==='del'){
+      var rowEl=b.closest('.row');
+      var done=function(){state.rows=state.rows.filter(function(x){return x!==r});save();renderRows()};
+      if(rm()){done()}else{rowEl.classList.add('leave');setTimeout(done,220)}
+    }
+  });
+  $('rows').addEventListener('change',function(e){
+    if(e.target.dataset.act!=='type')return;
+    var r=rowOf(e.target);r.type=e.target.value;state.sample=false;save();updateResult();
+  });
+  $('wgrid').addEventListener('input',function(e){
+    var t=e.target.dataset.wt;if(!t)return;
+    var v=parseFloat(e.target.value);if(!(v>0))return;
+    state.weights[t]=Math.min(10,v);save();updateResult();
+  });
+  $('reset-w').addEventListener('click',function(){state.weights=Object.assign({},DEF_W);save();renderWeights();updateResult()});
+  $('add-row').addEventListener('click',function(){
+    if(state.sample){state.rows=[]}
+    state.rows.push(newRow('Диктант',5));state.sample=false;save();renderRows();
+  });
+  $('clear-all').addEventListener('click',function(){state.rows=[];state.sample=false;save();renderRows()});
+  $('thr').addEventListener('change',function(e){state.thr=+e.target.value;save();updateResult()});
+  $('target').addEventListener('change',function(e){state.target=+e.target.value;save();updateResult()});
+  $('newType').addEventListener('change',function(e){state.newType=e.target.value;save();updateResult()});
+  $('newDouble').addEventListener('change',function(e){state.newDouble=e.target.checked;save();updateResult()});
+
+  function quickAdd(){
+    var txt=$('quick-in').value.trim(),err=$('quick-err'),type=$('quick-type').value;
+    err.textContent='';
+    if(!txt)return;
+    var tokens=txt.split(/[\s,;]+/).filter(Boolean),added=[],bad=[];
+    tokens.forEach(function(t){
+      var m=t.match(/^([2-5])(?:[\/\\]([2-5]))?$/);
+      if(!m){bad.push(t);return}
+      added.push(newRow(type,+m[1],m[2]?+m[2]:0));
+    });
+    if(bad.length){err.textContent='Не понял: '+bad.join(', ')+'. Пиши оценку от 2 до 5, а две оценки за работу через косую черту, например 3/4.';restart(err,'shake');restart($('quick-in'),'shake');return}
+    if(state.sample)state.rows=[];
+    state.rows=state.rows.concat(added);state.sample=false;
+    $('quick-in').value='';save();renderRows();
+  }
+  $('quick-add').addEventListener('click',quickAdd);
+  $('quick-in').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();quickAdd()}});
+
+  /* ---- старт ---- */
+  function start(d){
+    state=load(d);
+    $('quick-type').innerHTML=typeOptions('Диктант');
+    $('newType').innerHTML=typeOptions(state.newType);
+    $('thr').value=String(state.thr);
+    $('target').value=String(state.target);
+    $('newDouble').checked=state.newDouble;
+    $('dist').innerHTML=[5,4,3,2].map(function(k){return '<div data-k="'+k+'" style="--gc:'+GC[k]+'"><span></span><b>0</b> × '+k+'</div>'}).join('');
+    renderWeights();renderRows();save();
+    if(!$('hello').dataset.bound){$('hello').dataset.bound='1';buildHello()}
+    live=true;
+  }
+  var hot=window.claude&&window.claude.hot;
+  if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data?hot.data:{});
+})();
+</script>
+</body>
+</html>
